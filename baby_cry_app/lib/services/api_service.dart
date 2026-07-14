@@ -7,8 +7,8 @@ class ApiService {
   final Dio _dio = Dio();
   final _storage = const FlutterSecureStorage();
 
-  // Gunakan localhost untuk Chrome, atau 10.0.2.2 untuk Emulator Android
-  final String baseUrl = "http://localhost:8000/api";
+  // URL API (Gunakan Ngrok atau IP Lokal)
+  final String baseUrl = "https://babycry-production-4eaf.up.railway.app/api";
 
   ApiService() {
     _dio.options.baseUrl = baseUrl;
@@ -41,26 +41,27 @@ class ApiService {
         data: {'email': email, 'password': password},
       );
       if (response.statusCode == 200) {
-        // Simpan token yang diberikan Laravel
         await _storage.write(key: 'token', value: response.data['token']);
       }
       return response;
     } on DioException catch (e) {
-      throw e.response?.data['message'] ?? "Email atau password salah";
+      // SEMENTARA: Cetak error asli dari server di terminal debug VS Code Anda
+      print(
+        "❌ DETAIL ERROR LOGIN DARI SERVER: ${e.response?.statusCode} - ${e.response?.data}",
+      );
+
+      // Tampilkan error asli di layar HP agar tidak tersamarkan
+      throw e.response?.data['message'] ??
+          "Server Error: ${e.response?.statusCode}";
     }
   }
 
   Future<Map<String, dynamic>> getUserProfile() async {
     try {
       Response res = await _dio.get('/user');
-
-      // LOGIKA ANTISIPASI:
-      // Jika Laravel mengirim { "user": { "nama": "..." } }
       if (res.data is Map && res.data.containsKey('user')) {
         return res.data['user'];
       }
-
-      // Jika Laravel mengirim langsung { "nama": "..." }
       return res.data;
     } catch (e) {
       throw "Gagal mengambil profil user";
@@ -108,32 +109,46 @@ class ApiService {
     }
   }
 
-  // lib/services/api_service.dart
+  Future<Response> updateParentAccount(
+    int id,
+    String nama,
+    String email, {
+    String? password,
+  }) async {
+    try {
+      Map<String, dynamic> data = {'nama': nama, 'email': email};
+      if (password != null && password.isNotEmpty) {
+        data['password'] = password;
+      }
+      return await _dio.put('/users/$id', data: data);
+    } on DioException catch (e) {
+      throw e.response?.data['message'] ?? "Gagal memperbarui akun";
+    }
+  }
+
+  Future<Response> deleteParentAccount(int id) async {
+    try {
+      return await _dio.delete('/users/$id');
+    } on DioException catch (e) {
+      throw e.response?.data['message'] ?? "Gagal menghapus akun orang tua";
+    }
+  }
 
   // ==========================================
-  // 3. PENGAMBILAN DATA & STATISTIK (Update)
+  // 3. PENGAMBILAN DATA & STATISTIK
   // ==========================================
 
-  // Fungsi baru untuk mengambil statistik mendalam berdasarkan periode
   Future<Map<String, dynamic>> getAdvancedStats(String period) async {
     try {
-      // Mengirim parameter period (day/week/month) ke Laravel
       Response res = await _dio.get(
         '/statistics',
         queryParameters: {'period': period},
       );
-
-      // Respon dari Laravel berupa:
-      // { "total": 10, "classification": {...}, "per_parent": {...}, "per_baby": {...} }
       return res.data;
     } on DioException catch (e) {
-      // Memberikan pesan error yang jelas jika server bermasalah
       throw e.response?.data['message'] ?? "Gagal memuat data statistik rill";
     }
   }
-  // lib/services/api_service.dart
-
-  // lib/services/api_service.dart
 
   Future<Response> addBabyForParent(
     String nama,
@@ -144,22 +159,50 @@ class ApiService {
     return await _dio.post(
       '/babies',
       data: {
-        'nama': nama, // SESUAI KOLOM DB
-        'gender': gender, // SESUAI KOLOM DB
-        'date_of_birth': dob, // SESUAI KOLOM DB
-        'user_id': parentId, // SESUAI KOLOM DB
+        'nama': nama,
+        'gender': gender,
+        'date_of_birth': dob,
+        'user_id': parentId,
       },
     );
   }
 
-  // ==========================================
-  // 3. PENGAMBILAN DATA & STATISTIK
-  // ==========================================
+  Future<Response> updateBaby(
+    int id,
+    String nama,
+    String gender,
+    String dob,
+    int parentId,
+  ) async {
+    try {
+      return await _dio.put(
+        '/babies/$id',
+        data: {
+          'nama': nama,
+          'gender': gender,
+          'date_of_birth': dob,
+          'user_id': parentId,
+        },
+      );
+    } on DioException catch (e) {
+      throw e.response?.data['message'] ?? "Gagal memperbarui data bayi";
+    }
+  }
+
+  Future<Response> deleteBaby(int id) async {
+    try {
+      return await _dio.delete('/babies/$id');
+    } on DioException catch (e) {
+      throw e.response?.data['message'] ?? "Gagal menghapus data bayi";
+    }
+  }
 
   Future<List<Baby>> getBabies() async {
     try {
       Response res = await _dio.get('/babies');
-      return (res.data as List).map((e) => Baby.fromJson(e)).toList();
+      final data = res.data;
+      final list = data is List ? data : data['data'] ?? data['babies'] ?? [];
+      return (list as List).map((e) => Baby.fromJson(e)).toList();
     } catch (e) {
       throw "Gagal memuat daftar bayi";
     }
@@ -168,7 +211,9 @@ class ApiService {
   Future<List<CryRecord>> getCryRecords() async {
     try {
       Response res = await _dio.get('/cry-records');
-      return (res.data as List).map((e) => CryRecord.fromJson(e)).toList();
+      final data = res.data;
+      final list = data is List ? data : data['data'] ?? [];
+      return (list as List).map((e) => CryRecord.fromJson(e)).toList();
     } catch (e) {
       throw "Gagal memuat riwayat tangisan";
     }
@@ -198,14 +243,21 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> detectCry(String filePath, int babyId) async {
+  // PERBAIKAN: Menambahkan parameter int userId agar terbaca di dalam fungsi
+  Future<Map<String, dynamic>> detectCry(
+    String filePath,
+    int babyId,
+    int userId,
+  ) async {
     try {
       FormData formData = FormData.fromMap({
-        // Jika Guest (babyId=0), Laravel harus menghandle ini agar tidak error FK
-        "baby_id": babyId == 0 ? null : babyId,
+        "baby_id": babyId,
+        "user_id": userId, // Mengirim 0 jika Guest
+        "cry_category_id": 1,
+        "confidence": 0,
         "audio": await MultipartFile.fromFile(
           filePath,
-          filename: "recording_${DateTime.now().millisecondsSinceEpoch}.m4a",
+          filename: "recording.m4a",
         ),
       });
 

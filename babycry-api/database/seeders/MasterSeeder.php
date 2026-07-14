@@ -17,7 +17,7 @@ class MasterSeeder extends Seeder
             ['email' => 'owner@babycry.com'],
             [
                 'nama' => 'Owner BabyCry AI',
-                'password' => Hash::make('admin123'),
+                'password' => 'admin123',
                 'role' => 'owner',
             ]
         );

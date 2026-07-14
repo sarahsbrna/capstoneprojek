@@ -14,10 +14,12 @@ use App\Http\Controllers\Api\UserController; // Pastikan Controller ini ada
 | Public Routes (Akses Tanpa Login)
 |--------------------------------------------------------------------------
 */
+
 Route::post('/login', [AuthController::class, 'login']);
 
 // Guest bisa melakukan deteksi (opsional, tergantung kebijakan Anda)
-Route::post('/detect-cry-guest', [HistoryController::class, 'storeGuest']); 
+Route::post('/detect-cry-guest', [HistoryController::class, 'storeGuest']);
+Route::post('/detect-cry', [HistoryController::class, 'store']); // Untuk simpan hasil deteksi
 
 
 /*
@@ -33,8 +35,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // 2. Fitur Khusus Owner (Manajemen Akun)
     // Digunakan owner untuk mengisi dropdown dan membuat akun orang tua
-    Route::get('/users-parents', [ParentController::class, 'index']); 
-    Route::post('/users', [ParentController::class, 'store']); 
+    Route::get('/users-parents', [ParentController::class, 'index']);
+    Route::post('/users', [ParentController::class, 'store']);
+    Route::put('/users/{id}', [ParentController::class, 'update']);
+    Route::delete('/users/{id}', [ParentController::class, 'destroy']);
 
     // 3. Manajemen Bayi
     // Index akan otomatis memfilter: Owner (semua), Parent (miliknya)
@@ -47,15 +51,16 @@ Route::middleware('auth:sanctum')->group(function () {
     // 4. Riwayat Tangisan (History)
     // Sesuaikan penamaan dengan Flutter: /cry-records
     Route::get('/cry-records', [HistoryController::class, 'index']);
-    Route::post('/detect-cry', [HistoryController::class, 'store']); // Untuk simpan hasil deteksi
     Route::delete('/cry-records/{id}', [HistoryController::class, 'destroy']);
 
     // 5. Statistik Dashboard
-    Route::get('/daily-stats', [DashboardController::class, 'stats']);
+    Route::get('/statistics', [HistoryController::class, 'getAdvancedStats']);
 
     // 6. Rekomendasi
     Route::get('/recommendations', [RecommendationController::class, 'index']);
 
     // 7. Fitur Edit Profile (Khusus Parent)
     Route::put('/user/update', [UserController::class, 'updateProfile']);
+
+    Route::get('/daily-stats', [HistoryController::class, 'getDailyStats']);
 });

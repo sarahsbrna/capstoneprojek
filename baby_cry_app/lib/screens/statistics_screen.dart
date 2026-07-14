@@ -133,7 +133,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
   }
 
-  // KHUSUS OWNER: List Expandable (Orang Tua -> Bayi)
+  // KHUSUS OWNER: List Expandable (Orang Tua -> Bayi) [1]
   Widget _buildOwnerDetailedList(List<dynamic> list) {
     if (list.isEmpty) return _emptyInfo("Belum ada aktivitas terekam.");
     return Column(
@@ -151,7 +151,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               ...parent['babies'].map<Widget>((baby) => ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 30),
                 leading: const Icon(Icons.child_care, size: 18, color: Colors.grey),
-                title: Text(baby['nama_bayi'], style: const TextStyle(fontSize: 13)),
+                // === SINKRONISASI OWNER: Menampilkan "Nama Bayi (Anak Orang Tua)" === [1]
+                title: Text(
+                  "${baby['nama_bayi']} (Anak ${parent['nama_orang_tua']})", 
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)
+                ),
                 trailing: Text("${baby['count']} Deteksi", style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor, fontSize: 13)),
               )).toList(),
             ],
@@ -161,7 +165,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
   }
 
-  // KHUSUS PARENT: List Bayinya Sendiri
+  // KHUSUS PARENT: List Bayinya Sendiri [1]
   Widget _buildParentBabyList(Map<dynamic, dynamic> data) {
     return Column(
       children: data.entries.map((e) => Container(
@@ -172,8 +176,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           children: [
             const Icon(Icons.face_retouching_natural_rounded, color: Colors.orange),
             const SizedBox(width: 15),
-            Text(e.key, style: const TextStyle(fontWeight: FontWeight.bold)),
-            const Spacer(),
+            // === SINKRONISASI PARENT: Dibungkus Expanded agar teks panjang tidak meluber === [1]
+            Expanded(
+              child: Text(
+                e.key, // Ini akan berisi "Nama Bayi (Orang Tua: Nama)" dari Laravel [1]
+                style: const TextStyle(fontWeight: FontWeight.bold),
+                overflow: TextOverflow.ellipsis, // Memotong teks dengan '...' jika terlalu panjang [1]
+              ),
+            ),
+            const SizedBox(width: 10),
             Text("${e.value}x Menangis", style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
           ],
         ),

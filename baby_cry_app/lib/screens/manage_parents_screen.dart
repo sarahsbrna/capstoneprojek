@@ -9,7 +9,7 @@ class ManageParentsScreen extends StatefulWidget {
 }
 
 class _ManageParentsScreenState extends State<ManageParentsScreen> {
-  // Data State
+  // State Data
   List<Map<String, dynamic>> _parents = [];
   bool _isFetching = true;
   bool _isLoading = false;
@@ -20,7 +20,7 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
-  // Warna Tema Konsisten
+  // Warna Tema
   final Color bgColor = const Color(0xFFF7F5F2);
   final Color primaryColor = const Color(0xFFD6A38B);
   final Color textDark = const Color(0xFF2D2D2D);
@@ -31,7 +31,7 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
     _loadParents();
   }
 
-  // 1. Fungsi Mengambil Data Orang Tua dari Database
+  // 1. FUNGSI READ (Ambil Data)
   Future<void> _loadParents() async {
     setState(() => _isFetching = true);
     try {
@@ -44,38 +44,71 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
     }
   }
 
-  // 2. Fungsi Membuat Akun Baru
-  void _createAccount() async {
-    if (_nameController.text.isEmpty || _emailController.text.isEmpty || _passwordController.text.isEmpty) {
-      _showSnackbar("Semua data wajib diisi!");
+  // 2. FUNGSI DELETE (Hapus Data)
+  void _deleteParent(int id, String nama) async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text("Hapus Akun"),
+        content: Text("Yakin ingin menghapus akun $nama? Data bayi terkait juga akan terhapus."),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text("Batal")),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              try {
+                await ApiService().deleteParentAccount(id);
+                _showSnackbar("Akun $nama berhasil dihapus");
+                _loadParents();
+              } catch (e) {
+                _showSnackbar(e.toString());
+              }
+            },
+            child: const Text("Hapus", style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // 3. FUNGSI SAVE (Create atau Update)
+  void _handleSave({int? id}) async {
+    if (_nameController.text.isEmpty || _emailController.text.isEmpty) {
+      _showSnackbar("Nama dan Email wajib diisi!");
       return;
     }
 
     setState(() => _isLoading = true);
     try {
-      await ApiService().createParentAccount(
-        _nameController.text,
-        _emailController.text,
-        _passwordController.text,
-      );
+      if (id == null) {
+        // PROSES TAMBAH BARU
+        await ApiService().createParentAccount(
+          _nameController.text, 
+          _emailController.text, 
+          _passwordController.text
+        );
+        _showSnackbar("Akun berhasil didaftarkan");
+      } else {
+        // PROSES UPDATE
+        await ApiService().updateParentAccount(
+          id, 
+          _nameController.text, 
+          _emailController.text,
+          password: _passwordController.text.isNotEmpty ? _passwordController.text : null
+        );
+        _showSnackbar("Data berhasil diperbarui");
+      }
       
       if (mounted) {
-        Navigator.pop(context); // Tutup BottomSheet
-        _showSnackbar("Akun ${_nameController.text} berhasil dibuat!");
-        _clearForm();
-        _loadParents(); // Refresh daftar
+        Navigator.pop(context); // Tutup form
+        _loadParents(); // Refresh list
       }
     } catch (e) {
       _showSnackbar(e.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
-  }
-
-  void _clearForm() {
-    _nameController.clear();
-    _emailController.clear();
-    _passwordController.clear();
   }
 
   void _showSnackbar(String msg) {
@@ -88,14 +121,10 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
       backgroundColor: bgColor,
       appBar: AppBar(
         title: const Text("Kelola Orang Tua", style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        foregroundColor: textDark,
+        backgroundColor: Colors.transparent, elevation: 0, centerTitle: true, foregroundColor: textDark,
       ),
-      // Tombol Tambah Mengambang
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showAddParentSheet(),
+        onPressed: () => _showFormSheet(),
         backgroundColor: primaryColor,
         icon: const Icon(Icons.person_add_alt_1_rounded, color: Colors.white),
         label: const Text("Tambah Data", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -118,16 +147,16 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
     );
   }
 
-  // --- WIDGET COMPONENTS ---
+  // --- WIDGET KOMPONEN ---
 
   Widget _buildEmptyState() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.people_outline_rounded, size: 80, color: Colors.grey.shade400),
+          Icon(Icons.people_outline_rounded, size: 80, color: Colors.grey.shade300),
           const SizedBox(height: 16),
-          Text("Belum ada data orang tua", style: TextStyle(color: Colors.grey.shade600, fontSize: 16)),
+          const Text("Belum ada data orang tua", style: TextStyle(color: Colors.grey)),
         ],
       ),
     );
@@ -136,48 +165,54 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
   Widget _buildParentCard(Map<String, dynamic> parent) {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4))],
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 25,
-            backgroundColor: primaryColor.withOpacity(0.1),
-            child: Icon(Icons.person, color: primaryColor),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  parent['nama'] ?? "Tanpa Nama",
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                Text(
-                  parent['email'] ?? "-",
-                  style: const TextStyle(color: Colors.grey, fontSize: 13),
-                ),
-              ],
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: primaryColor.withOpacity(0.1),
+          child: Icon(Icons.person, color: primaryColor),
+        ),
+        title: Text(parent['nama'] ?? "Tanpa Nama", style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(parent['email'] ?? "-"),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, color: Colors.blue, size: 20),
+              onPressed: () => _showFormSheet(parent: parent),
             ),
-          ),
-          const Icon(Icons.chevron_right, color: Colors.grey, size: 20),
-        ],
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
+              onPressed: () => _deleteParent(parent['id'], parent['nama']),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  // MODAL BOTTOM SHEET UNTUK TAMBAH DATA
-  void _showAddParentSheet() {
+  // MODAL FORM (REUSABLE UNTUK TAMBAH & EDIT)
+  void _showFormSheet({Map<String, dynamic>? parent}) {
+    bool isEdit = parent != null;
+    if (isEdit) {
+      _nameController.text = parent['nama'];
+      _emailController.text = parent['email'];
+      _passwordController.clear();
+    } else {
+      _nameController.clear();
+      _emailController.clear();
+      _passwordController.clear();
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => StatefulBuilder( // Agar obscure password bekerja di dalam modal
+      builder: (context) => StatefulBuilder(
         builder: (context, setModalState) => Container(
           decoration: BoxDecoration(color: bgColor, borderRadius: const BorderRadius.vertical(top: Radius.circular(28))),
           padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom, left: 24, right: 24, top: 24),
@@ -187,22 +222,21 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
             children: [
               Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)))),
               const SizedBox(height: 24),
-              const Text("Tambah Akun Orang Tua", style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 20),
+              Text(isEdit ? "Edit Profil Orang Tua" : "Daftarkan Orang Tua Baru", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 25),
               
               _buildTextField(controller: _nameController, hint: "Nama Lengkap", icon: Icons.person_outline),
               const SizedBox(height: 16),
-              _buildTextField(controller: _emailController, hint: "Alamat Email", icon: Icons.email_outlined, keyboardType: TextInputType.emailAddress),
+              _buildTextField(controller: _emailController, hint: "Email", icon: Icons.email_outlined, keyboardType: TextInputType.emailAddress),
               const SizedBox(height: 16),
               
-              // TextField Password khusus dengan toggle obscure
               Container(
                 decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                 child: TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    hintText: "Password Default",
+                    hintText: isEdit ? "Ganti Password (Kosongkan jika tidak)" : "Password Akun",
                     prefixIcon: Icon(Icons.lock_outline, color: primaryColor),
                     suffixIcon: IconButton(
                       icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
@@ -219,11 +253,11 @@ class _ManageParentsScreenState extends State<ManageParentsScreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: _isLoading ? null : _createAccount,
+                  onPressed: _isLoading ? null : () => _handleSave(id: parent?['id']),
                   style: ElevatedButton.styleFrom(backgroundColor: primaryColor, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                   child: _isLoading 
                     ? const CircularProgressIndicator(color: Colors.white) 
-                    : const Text("Simpan Data", style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                    : Text(isEdit ? "Perbarui Data" : "Simpan Akun", style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
                 ),
               ),
               const SizedBox(height: 30),

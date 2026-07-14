@@ -11,6 +11,17 @@ class AuthController extends Controller
 {
     public function login(Request $request)
     {
+
+        // // TRICK DEBUG: Langsung kembalikan input apa adanya ke HP Vivo
+        // return response()->json([
+        //     'debug_status' => 'Membaca Input dari HP',
+        //     'input_yang_diterima_laravel' => $request->all(),
+        // ], 200);
+
+        // // Kode di bawah ini biarkan saja dulu, tidak akan dieksekusi karena ada return di atas
+        // // $request->validate([ ... ]);
+    
+
         // 1. Validasi input
         $request->validate([
             'email' => 'required|email',
